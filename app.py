@@ -87,6 +87,7 @@ with st.form("email_review"):
     submitted = st.form_submit_button("미비 항목 검토", type="primary")
 
 if submitted:
+    result = None
     try:
         message = EmailMessage.from_dict(
             {
@@ -100,12 +101,26 @@ if submitted:
     except ValueError as exc:
         st.error(str(exc))
     else:
-        result = review_email(message)
+        try:
+            with st.spinner("purchase-email-agent Skill로 전체 문맥을 분석하고 있습니다..."):
+                result = review_email(message)
+        except RuntimeError as exc:
+            st.error(str(exc))
+            result = None
+
+    if result is not None:
         st.subheader("검토 결과")
         col1, col2, col3 = st.columns(3)
         col1.metric("분류", result.classification)
         col2.metric("검토 상태", result.status)
         col3.metric("업무 상태", result.workflow_state)
+
+        st.markdown("#### 분류 근거")
+        st.write(result.classification_reason)
+        if result.conflicting_signals:
+            st.markdown("#### 상충 또는 모호한 신호")
+            for signal in result.conflicting_signals:
+                st.write(f"- {signal}")
 
         if result.confirmed_facts:
             st.markdown("#### 확인된 정보")

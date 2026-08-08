@@ -1,6 +1,6 @@
 import unittest
 
-from office_blue.models import EmailMessage
+from office_blue.models import ClassificationDecision, EmailMessage
 from office_blue.gmail_adapter import message_from_gmail_mcp
 from office_blue.codex_gmail_bridge import fetch_gmail_snapshot
 from office_blue.ariba_sample_adapter import is_ariba_sample_list, message_from_ariba_sample
@@ -18,7 +18,20 @@ def email(subject: str, body: str) -> EmailMessage:
     )
 
 
+def classified_as(value: str):
+    def classify(_: EmailMessage) -> ClassificationDecision:
+        return ClassificationDecision(value, f"테스트에서 {value} 의도를 확인함", [])
+
+    return classify
+
+
 class ReviewEmailTests(unittest.TestCase):
+    def test_classification_decision_rejects_unknown_type(self) -> None:
+        with self.assertRaises(ValueError):
+            ClassificationDecision.from_dict(
+                {"classification": "키워드 임의 분류", "reason": "테스트", "conflicting_signals": []}
+            )
+
     def test_ariba_sample_is_normalized(self) -> None:
         sample = {
             "id": 21,
@@ -37,7 +50,7 @@ class ReviewEmailTests(unittest.TestCase):
         message = message_from_ariba_sample(sample)
         self.assertEqual(message.thread_id, "ariba-PR33011")
         self.assertIn("비용 산출 근거: unknown", message.body)
-        result = review_email(message)
+        result = review_email(message, classifier=classified_as("구매 승인 요청"))
         self.assertIn("cost_breakdown", {item.field for item in result.missing_fields})
 
     def test_gmail_bridge_rejects_empty_query(self) -> None:
@@ -63,9 +76,11 @@ class ReviewEmailTests(unittest.TestCase):
             email(
                 "노트북 구매 요청",
                 "품목: 노트북\n목적: 신규 입사자 업무용\n수량: 3개\n납기: 8월 20일까지",
-            )
+            ),
+            classifier=classified_as("구매 요청"),
         )
         self.assertEqual(result.classification, "구매 요청")
+        self.assertIn("구매 요청", result.classification_reason)
         self.assertEqual(result.status, "정보 보완 필요")
         self.assertEqual(result.workflow_state, "WAITING_FOR_USER_APPROVAL")
         self.assertEqual({item.field for item in result.missing_fields}, {"supplier", "amount"})
@@ -78,14 +93,18 @@ class ReviewEmailTests(unittest.TestCase):
                 "소프트웨어 구매 요청",
                 "품목: 분석 서비스\n목적: 업무 효율화를 위해 필요\n공급사: Blue Co\n"
                 "금액: KRW 1,200,000\n수량: 10 licenses\n납기: 8월 20일까지",
-            )
+            ),
+            classifier=classified_as("구매 요청"),
         )
         self.assertEqual(result.status, "검토 가능")
         self.assertEqual(result.workflow_state, "REVIEW_BRIEF_READY")
         self.assertIsNone(result.reply_draft)
 
     def test_notice_does_not_generate_purchase_questions(self) -> None:
-        result = review_email(email("시스템 점검 공지", "금요일 저녁에 시스템 점검을 안내드립니다."))
+        result = review_email(
+            email("시스템 점검 공지", "금요일 저녁에 시스템 점검을 안내드립니다."),
+            classifier=classified_as("공지"),
+        )
         self.assertEqual(result.classification, "공지")
         self.assertEqual(result.workflow_state, "BRIEFING_READY")
         self.assertEqual(result.missing_fields, [])

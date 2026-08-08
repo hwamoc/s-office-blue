@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "classification": {
+      "type": "string",
+      "enum": [
+        "구매 요청",
+        "구매 승인 요청",
+        "계약 관련",
+        "보완 요청 또는 질의",
+        "공지",
+        "일반 업무 이메일",
+        "분류 불가"
+      ]
+    },
+    "reason": {"type": "string"},
+    "conflicting_signals": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  },
+  "required": ["classification", "reason", "conflicting_signals"]
+}

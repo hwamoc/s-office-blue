@@ -1,17 +1,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
-from .models import EmailMessage, MissingField, ReplyDraft, ReviewResult
-
-
-CLASSIFICATION_SIGNALS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("구매 승인 요청", ("승인", "approval", "approve", "ariba request", "ariba 승인")),
-    ("계약 관련", ("계약", "contract", "renewal", "갱신", "해지", "terms")),
-    ("구매 요청", ("구매", "purchase", "발주", "order", "견적", "quotation", "quote", "조달")),
-    ("보완 요청 또는 질의", ("보완", "확인 부탁", "질의", "question", "clarif")),
-    ("공지", ("공지", "notice", "안내드립니다", "for your information", "fyi")),
-)
+from .models import ClassificationDecision, EmailMessage, MissingField, ReplyDraft, ReviewResult
+from .semantic_classifier import classify_email_semantically
 
 FIELD_RULES: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
     "구매 요청": (
@@ -63,14 +56,6 @@ def _contains(text: str, signals: tuple[str, ...]) -> bool:
     return any(signal in text for signal in signals)
 
 
-def classify_email(message: EmailMessage) -> str:
-    text = f"{message.subject}\n{message.body}".casefold()
-    for classification, signals in CLASSIFICATION_SIGNALS:
-        if _contains(text, signals):
-            return classification
-    return "일반 업무 이메일" if len(message.body.strip()) >= 20 else "분류 불가"
-
-
 def _extract_facts(text: str, rules: tuple[tuple[str, str, tuple[str, ...]], ...]) -> dict[str, str]:
     facts: dict[str, str] = {}
     lines = [line.strip() for line in text.splitlines() if line.strip()]
@@ -101,8 +86,12 @@ def _make_reply(message: EmailMessage, missing: list[MissingField]) -> ReplyDraf
     return ReplyDraft(to=message.sender, subject=_reply_subject(message.subject), body=body)
 
 
-def review_email(message: EmailMessage) -> ReviewResult:
-    classification = classify_email(message)
+def review_email(
+    message: EmailMessage,
+    classifier: Callable[[EmailMessage], ClassificationDecision] = classify_email_semantically,
+) -> ReviewResult:
+    decision = classifier(message)
+    classification = decision.classification
     rules = FIELD_RULES.get(classification)
     if rules is None:
         state = "USER_CONFIRMATION_NEEDED" if classification == "분류 불가" else "BRIEFING_READY"
@@ -117,6 +106,8 @@ def review_email(message: EmailMessage) -> ReviewResult:
             missing_fields=[],
             needs_user_confirmation=[],
             reply_draft=None,
+            classification_reason=decision.reason,
+            conflicting_signals=decision.conflicting_signals,
         )
 
     text = f"{message.subject}\n{message.body}"
@@ -140,6 +131,8 @@ def review_email(message: EmailMessage) -> ReviewResult:
             missing_fields=missing,
             needs_user_confirmation=["보완 요청 답장 초안을 검토하고 발송 여부를 승인해야 합니다."],
             reply_draft=_make_reply(message, missing),
+            classification_reason=decision.reason,
+            conflicting_signals=decision.conflicting_signals,
         )
 
     status = "승인 검토 가능" if classification == "구매 승인 요청" else "검토 가능"
@@ -153,4 +146,6 @@ def review_email(message: EmailMessage) -> ReviewResult:
         missing_fields=[],
         needs_user_confirmation=[],
         reply_draft=None,
+        classification_reason=decision.reason,
+        conflicting_signals=decision.conflicting_signals,
     )

@@ -4,6 +4,17 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
+EMAIL_CLASSIFICATIONS = {
+    "구매 요청",
+    "구매 승인 요청",
+    "계약 관련",
+    "보완 요청 또는 질의",
+    "공지",
+    "일반 업무 이메일",
+    "분류 불가",
+}
+
+
 @dataclass(frozen=True)
 class EmailMessage:
     message_id: str
@@ -54,6 +65,26 @@ class ReplyDraft:
 
 
 @dataclass(frozen=True)
+class ClassificationDecision:
+    classification: str
+    reason: str
+    conflicting_signals: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "ClassificationDecision":
+        classification = str(data.get("classification", "")).strip()
+        reason = str(data.get("reason", "")).strip()
+        signals = data.get("conflicting_signals", [])
+        if classification not in EMAIL_CLASSIFICATIONS:
+            raise ValueError(f"지원하지 않는 이메일 분류입니다: {classification}")
+        if not reason:
+            raise ValueError("이메일 분류 근거가 비어 있습니다.")
+        if not isinstance(signals, list):
+            raise TypeError("상충 신호는 목록이어야 합니다.")
+        return cls(classification, reason, [str(value) for value in signals])
+
+
+@dataclass(frozen=True)
 class ReviewResult:
     message_id: str
     thread_id: str
@@ -64,8 +95,9 @@ class ReviewResult:
     missing_fields: list[MissingField]
     needs_user_confirmation: list[str]
     reply_draft: ReplyDraft | None
+    classification_reason: str = ""
+    conflicting_signals: list[str] = field(default_factory=list)
     source: str = "normalized Gmail MCP result"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
-
