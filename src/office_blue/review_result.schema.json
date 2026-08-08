@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "classification": {
+      "type": "string",
+      "enum": ["구매 요청", "구매 승인 요청", "계약 관련", "보완 요청 또는 질의", "공지", "일반 업무 이메일", "분류 불가"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["검토 가능", "정보 보완 필요", "사용자 판단 필요", "과거 계약 비교 필요", "승인 검토 가능", "분류 불가"]
+    },
+    "workflow_state": {
+      "type": "string",
+      "enum": ["BRIEFING_READY", "USER_CONFIRMATION_NEEDED", "WAITING_FOR_USER_APPROVAL", "WAITING_FOR_COMPARISON_DATA", "REVIEW_BRIEF_READY"]
+    },
+    "classification_reason": {"type": "string"},
+    "conflicting_signals": {"type": "array", "items": {"type": "string"}},
+    "confirmed_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"field": {"type": "string"}, "value": {"type": "string"}},
+        "required": ["field", "value"]
+      }
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {"type": "string"},
+          "reason": {"type": "string"},
+          "question": {"type": "string"}
+        },
+        "required": ["field", "reason", "question"]
+      }
+    },
+    "needs_user_confirmation": {"type": "array", "items": {"type": "string"}},
+    "reply_draft": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "to": {"type": "string"},
+            "subject": {"type": "string"},
+            "body": {"type": "string"}
+          },
+          "required": ["to", "subject", "body"]
+        }
+      ]
+    }
+  },
+  "required": [
+    "classification", "status", "workflow_state", "classification_reason",
+    "conflicting_signals", "confirmed_facts", "missing_fields",
+    "needs_user_confirmation", "reply_draft"
+  ]
+}

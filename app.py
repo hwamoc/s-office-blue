@@ -9,16 +9,16 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from office_blue.models import EmailMessage  # noqa: E402
 from office_blue.ariba_sample_adapter import is_ariba_sample_list, message_from_ariba_sample  # noqa: E402
 from office_blue.codex_gmail_bridge import fetch_gmail_snapshot  # noqa: E402
 from office_blue.gmail_adapter import message_from_gmail_mcp  # noqa: E402
-from office_blue.reviewer import review_email  # noqa: E402
+from office_blue.llm_reviewer import review_email_with_skill  # noqa: E402
+from office_blue.models import EmailMessage  # noqa: E402
 
 
-st.set_page_config(page_title="Office Blue", page_icon="✉️", layout="wide")
-st.title("Ariba 이메일 보완 검토")
-st.caption("구매 이메일의 미비 항목을 찾고 사용자 검토용 답장 초안을 만듭니다.")
+st.set_page_config(page_title="기존 이메일 검토", page_icon="✉️", layout="wide")
+st.title("기존 Ariba 이메일 보완 검토")
+st.caption("A/B 적용 전 기존 단일 검토 화면입니다.")
 
 with st.expander("Gmail MCP 받은편지함", expanded=True):
     gmail_query = st.text_input(
@@ -28,13 +28,13 @@ with st.expander("Gmail MCP 받은편지함", expanded=True):
     if st.button("Gmail 새로고침"):
         with st.spinner("Gmail MCP에서 메일을 읽고 있습니다..."):
             try:
-                st.session_state.gmail_messages = fetch_gmail_snapshot(gmail_query)
+                st.session_state.existing_gmail_messages = fetch_gmail_snapshot(gmail_query)
             except (ValueError, RuntimeError) as exc:
                 st.error(str(exc))
             else:
-                st.success(f"{len(st.session_state.gmail_messages)}개 메일을 불러왔습니다.")
+                st.success(f"{len(st.session_state.existing_gmail_messages)}개 메일을 불러왔습니다.")
 
-gmail_messages = st.session_state.get("gmail_messages", [])
+gmail_messages = st.session_state.get("existing_gmail_messages", [])
 imported = None
 if gmail_messages:
     selected_index = st.selectbox(
@@ -70,62 +70,37 @@ if uploaded is not None:
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         st.error(f"JSON 메시지를 불러올 수 없습니다: {exc}")
 
-with st.form("email_review"):
+with st.form("existing_email_review"):
     left, right = st.columns(2)
     with left:
-        sender = st.text_input("발신자", value=imported.sender if imported else "", placeholder="requester@example.com")
-        subject = st.text_input("제목", value=imported.subject if imported else "", placeholder="노트북 구매 요청")
+        sender = st.text_input("발신자", value=imported.sender if imported else "")
+        subject = st.text_input("제목", value=imported.subject if imported else "")
     with right:
         message_id = st.text_input("Gmail 메시지 ID", value=imported.message_id if imported else "manual-input")
         thread_id = st.text_input("Gmail 스레드 ID", value=imported.thread_id if imported else "manual-thread")
-    body = st.text_area(
-        "이메일 본문",
-        value=imported.body if imported else "",
-        height=260,
-        placeholder="품목: 개발용 노트북\n목적: 신규 입사자 업무용\n수량: 3개",
-    )
+    body = st.text_area("이메일 본문", value=imported.body if imported else "", height=260)
     submitted = st.form_submit_button("미비 항목 검토", type="primary")
 
 if submitted:
-    result = None
     try:
         message = EmailMessage.from_dict(
-            {
-                "message_id": message_id,
-                "thread_id": thread_id,
-                "sender": sender,
-                "subject": subject,
-                "body": body,
-            }
+            {"message_id": message_id, "thread_id": thread_id, "sender": sender, "subject": subject, "body": body}
         )
-    except ValueError as exc:
+        with st.spinner("purchase-email-agent Skill로 전체 문맥을 분석하고 있습니다..."):
+            result = review_email_with_skill(message)
+    except (ValueError, RuntimeError) as exc:
         st.error(str(exc))
     else:
-        try:
-            with st.spinner("purchase-email-agent Skill로 전체 문맥을 분석하고 있습니다..."):
-                result = review_email(message)
-        except RuntimeError as exc:
-            st.error(str(exc))
-            result = None
-
-    if result is not None:
         st.subheader("검토 결과")
         col1, col2, col3 = st.columns(3)
         col1.metric("분류", result.classification)
         col2.metric("검토 상태", result.status)
         col3.metric("업무 상태", result.workflow_state)
-
         st.markdown("#### 분류 근거")
         st.write(result.classification_reason)
-        if result.conflicting_signals:
-            st.markdown("#### 상충 또는 모호한 신호")
-            for signal in result.conflicting_signals:
-                st.write(f"- {signal}")
-
         if result.confirmed_facts:
             st.markdown("#### 확인된 정보")
             st.json(result.confirmed_facts)
-
         if result.missing_fields:
             st.markdown("#### 미비 항목")
             for item in result.missing_fields:
@@ -133,13 +108,9 @@ if submitted:
                     st.markdown(f"**{item.field}**")
                     st.write(item.reason)
                     st.caption(item.question)
-
         if result.reply_draft:
             st.markdown("#### 자동 답장 초안")
-            st.info("초안만 생성되었습니다. 검토 및 명시적 승인 전에는 발송되지 않습니다.")
+            st.info("초안만 생성되며 자동 발송되지 않습니다.")
             st.text_input("받는 사람", value=result.reply_draft.to, disabled=True)
             st.text_input("답장 제목", value=result.reply_draft.subject, disabled=True)
             st.text_area("답장 본문", value=result.reply_draft.body, height=280)
-            st.warning("현재 상태: WAITING_FOR_USER_APPROVAL")
-        elif result.status in {"검토 가능", "승인 검토 가능"}:
-            st.success("필수 정보가 확인되어 보완 요청 초안이 필요하지 않습니다.")

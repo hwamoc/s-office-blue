@@ -8,6 +8,8 @@ from typing import Any
 
 
 SCHEMA_PATH = Path(__file__).with_name("gmail_snapshot.schema.json")
+MODEL = "gpt-5.4"
+REASONING_EFFORT = "low"
 
 
 def fetch_gmail_snapshot(query: str, max_results: int = 20, timeout: int = 180) -> list[dict[str, Any]]:
@@ -27,11 +29,16 @@ def fetch_gmail_snapshot(query: str, max_results: int = 20, timeout: int = 180) 
         "Return only the JSON object required by the output schema. Use empty strings or arrays "
         "for unavailable optional values; never invent facts."
     )
-    with tempfile.TemporaryDirectory(prefix="office-blue-") as temp_dir:
-        output_path = Path(temp_dir) / "gmail-snapshot.json"
+    with tempfile.NamedTemporaryFile(prefix="office-blue-gmail-", suffix=".json", delete=False) as output_file:
+        output_path = Path(output_file.name)
+    try:
         command = [
             "codex",
             "exec",
+            "--model",
+            MODEL,
+            "--config",
+            f'model_reasoning_effort="{REASONING_EFFORT}"',
             "--ephemeral",
             "--sandbox",
             "read-only",
@@ -60,6 +67,8 @@ def fetch_gmail_snapshot(query: str, max_results: int = 20, timeout: int = 180) 
             result = json.loads(output_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise RuntimeError("Gmail MCP 결과를 JSON으로 읽을 수 없습니다.") from exc
+    finally:
+        output_path.unlink(missing_ok=True)
     emails = result.get("emails")
     if not isinstance(emails, list):
         raise RuntimeError("Gmail MCP 결과에 emails 목록이 없습니다.")

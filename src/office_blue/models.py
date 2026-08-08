@@ -101,3 +101,48 @@ class ReviewResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    @classmethod
+    def from_llm_dict(
+        cls,
+        message: EmailMessage,
+        data: dict[str, Any],
+        source: str,
+    ) -> "ReviewResult":
+        decision = ClassificationDecision.from_dict(
+            {
+                "classification": data.get("classification"),
+                "reason": data.get("classification_reason"),
+                "conflicting_signals": data.get("conflicting_signals", []),
+            }
+        )
+        missing_data = data.get("missing_fields", [])
+        facts_data = data.get("confirmed_facts", [])
+        confirmations = data.get("needs_user_confirmation", [])
+        if not isinstance(missing_data, list) or not isinstance(facts_data, list):
+            raise TypeError("검토 결과 목록 형식이 올바르지 않습니다.")
+        if not isinstance(confirmations, list):
+            raise TypeError("사용자 확인 목록 형식이 올바르지 않습니다.")
+        missing = [
+            MissingField(str(item["field"]), str(item["reason"]), str(item["question"]))
+            for item in missing_data
+        ]
+        facts = {str(item["field"]): str(item["value"]) for item in facts_data}
+        draft_data = data.get("reply_draft")
+        draft = None
+        if draft_data is not None:
+            draft = ReplyDraft(str(draft_data["to"]), str(draft_data["subject"]), str(draft_data["body"]))
+        return cls(
+            message_id=message.message_id,
+            thread_id=message.thread_id,
+            classification=decision.classification,
+            status=str(data["status"]),
+            workflow_state=str(data["workflow_state"]),
+            confirmed_facts=facts,
+            missing_fields=missing,
+            needs_user_confirmation=[str(value) for value in confirmations],
+            reply_draft=draft,
+            classification_reason=decision.reason,
+            conflicting_signals=decision.conflicting_signals,
+            source=source,
+        )

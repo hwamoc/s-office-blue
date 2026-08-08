@@ -23,6 +23,13 @@ Git clone만으로 Gmail 인증이 이전되지는 않는다. 새 컴퓨터에�
 구매·승인·계약 이메일의 미비 항목을 확인하고 보완 답장 초안을 만들 수 있다.
 초안은 자동 발송되지 않으며 `WAITING_FOR_USER_APPROVAL` 상태에서 멈춘다.
 
+화면은 A/B 탭으로 구성된다. A는 `purchase-email-agent`의 전체 Skill, 참조 규칙과
+초안 템플릿을 LLM에 제공해 분류·정보 추출·미비 항목·상태·초안을 모두 생성한다.
+B는 프로젝트와 격리된 위치에서 Skill 문서 없이 동일 LLM이 전체 결과를 생성한다.
+Gmail 조회 조건과 결과 JSON 스키마는 동일해 Skill 컨텍스트 제공 여부를 비교한다.
+두 버전의 분류와 Gmail 조회용 Codex 실행은 모두 `gpt-5.4`, reasoning effort `low`로
+고정한다.
+
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m streamlit run app.py
