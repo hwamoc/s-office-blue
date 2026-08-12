@@ -12,9 +12,10 @@ from .models import EmailMessage, ReplyDraft, ReviewResult
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_DIR.parents[1]
+REPOSITORY_ROOT = PACKAGE_DIR.parents[4]
 SCHEMA_PATH = PACKAGE_DIR / "review_result.schema.json"
 REPLY_DRAFT_SCHEMA_PATH = PACKAGE_DIR / "reply_draft.schema.json"
-SKILL_DIR = PROJECT_ROOT / ".agents" / "skills" / "purchase-email-agent"
+SKILL_DIR = REPOSITORY_ROOT / "dev" / "02-purchase-review" / "work" / "purchase-email-agent"
 MODEL = "gpt-5.4"
 REASONING_EFFORT = "low"
 SKILL_PATHS = (
@@ -35,7 +36,7 @@ def _load_skill_documents() -> str:
     sections: list[str] = []
     for path in SKILL_PATHS:
         try:
-            sections.append(f"# Source: {path.relative_to(PROJECT_ROOT)}\n{path.read_text(encoding='utf-8')}")
+            sections.append(f"# Source: {path.relative_to(REPOSITORY_ROOT)}\n{path.read_text(encoding='utf-8')}")
         except OSError as exc:
             raise RuntimeError(f"검토 Skill 파일을 읽을 수 없습니다: {path}") from exc
     return "\n\n".join(sections)
@@ -125,7 +126,7 @@ def _generate_reply_draft_with_skill(message: EmailMessage, result: ReviewResult
         SKILL_DIR / "references" / "workflow-state-machine.md",
     )
     rules = "\n\n".join(
-        f"# Source: {path.relative_to(PROJECT_ROOT)}\n{path.read_text(encoding='utf-8')}"
+        f"# Source: {path.relative_to(REPOSITORY_ROOT)}\n{path.read_text(encoding='utf-8')}"
         for path in rule_paths
     )
     template = template_path.read_text(encoding="utf-8")
@@ -148,7 +149,7 @@ template recipient greeting. Return JSON only.
 {rules}
 </skill_rules>
 
-<clarification_email_template source="{template_path.relative_to(PROJECT_ROOT)}">
+<clarification_email_template source="{template_path.relative_to(REPOSITORY_ROOT)}">
 {template}
 </clarification_email_template>
 

@@ -10,8 +10,9 @@ from .models import ClassificationDecision, EmailMessage
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_DIR.parents[1]
+REPOSITORY_ROOT = PACKAGE_DIR.parents[4]
 SCHEMA_PATH = PACKAGE_DIR / "classification_decision.schema.json"
-SKILL_DIR = PROJECT_ROOT / ".agents" / "skills" / "purchase-email-agent"
+SKILL_DIR = REPOSITORY_ROOT / "dev" / "02-purchase-review" / "work" / "purchase-email-agent"
 RULE_PATHS = (
     SKILL_DIR / "SKILL.md",
     SKILL_DIR / "references" / "workflow.md",
@@ -25,7 +26,7 @@ def _load_classification_rules() -> str:
     sections: list[str] = []
     for path in RULE_PATHS:
         try:
-            sections.append(f"# Source: {path.relative_to(PROJECT_ROOT)}\n{path.read_text(encoding='utf-8')}")
+            sections.append(f"# Source: {path.relative_to(REPOSITORY_ROOT)}\n{path.read_text(encoding='utf-8')}")
         except OSError as exc:
             raise RuntimeError(f"분류 Skill 파일을 읽을 수 없습니다: {path}") from exc
     return "\n\n".join(sections)
