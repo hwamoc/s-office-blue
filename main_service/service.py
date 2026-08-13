@@ -3,11 +3,16 @@ from __future__ import annotations
 from typing import Any
 
 from .codex_runner import CodexResult, run_codex
+from .gmail_reader import fetch_messages
 from .skill_registry import PROJECT_ROOT
 
 
 def _taxonomy() -> str:
     return (PROJECT_ROOT / "shared" / "taxonomy.md").read_text(encoding="utf-8")
+
+
+def load_gmail_inbox(query: str, max_results: int = 20) -> list[dict[str, Any]]:
+    return fetch_messages(query, max_results=max_results)
 
 
 def classify_email(email: dict[str, Any], model: str | None = None) -> CodexResult:

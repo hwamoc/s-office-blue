@@ -6,9 +6,15 @@ import unittest
 from unittest.mock import patch
 
 from main_service.gmail_reader import fetch_messages
+from main_service.service import load_gmail_inbox
 
 
 class GmailReaderTests(unittest.TestCase):
+    def test_service_delegates_inbox_loading_to_reader(self) -> None:
+        with patch("main_service.service.fetch_messages", return_value=[]) as mocked:
+            self.assertEqual(load_gmail_inbox("in:inbox", max_results=3), [])
+        mocked.assert_called_once_with("in:inbox", max_results=3)
+
     def test_rejects_empty_query(self) -> None:
         with self.assertRaises(ValueError):
             fetch_messages("  ")
