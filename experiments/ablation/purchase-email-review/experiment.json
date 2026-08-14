@@ -1,0 +1,12 @@
+{
+  "name": "purchase-email-review-ablation",
+  "data_source": "local_synthetic",
+  "treatment_skill": "purchase-email-review",
+  "prompt": "prompt.md",
+  "model": "gpt-5.4",
+  "reasoning_effort": "low",
+  "input_key": "email",
+  "cases": [
+    "data/synthetic/emails/purchase-request.json"
+  ]
+}
