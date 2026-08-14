@@ -12,6 +12,16 @@ dependencies = []
 
 [project.optional-dependencies]
 ui = ['streamlit>=1.37,<2']
+experiment = [
+    'streamlit>=1.37,<2',
+    'openpyxl>=3.1,<4',
+    'pydantic>=2.7,<3',
+]
 
 [tool.setuptools.packages.find]
 include = ['main_service*']
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]

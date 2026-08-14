@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import datetime
 from typing import Any, Callable, Protocol
 
@@ -58,7 +59,7 @@ class CodexGmailGateway:
         thread_fetcher: Callable[[str], list[dict[str, Any]]] | None = None,
     ) -> None:
         if thread_fetcher is None:
-            from office_blue.codex_gmail_bridge import fetch_gmail_thread
+            from .gmail_bridge import fetch_gmail_thread
 
             thread_fetcher = fetch_gmail_thread
         self.thread_fetcher = thread_fetcher
@@ -107,8 +108,13 @@ class GmailAdapter:
 
     def fetch_normalized_thread(self, thread_id: str) -> EmailThread:
         payloads = self.gateway.fetch_thread(thread_id)
-        messages = [self._normalize_message(payload) for payload in payloads]
-        return EmailThread(thread_id=thread_id, messages=messages, source_type="gmail_mcp")
+        started = time.perf_counter()
+        try:
+            messages = [self._normalize_message(payload) for payload in payloads]
+            return EmailThread(thread_id=thread_id, messages=messages, source_type="gmail_mcp")
+        finally:
+            elapsed = time.perf_counter() - started
+            print(f"[Gmail Performance] EmailThread conversion: {elapsed:.1f}s")
 
     @staticmethod
     def _normalize_message(payload: GmailMessagePayload) -> EmailMessage:

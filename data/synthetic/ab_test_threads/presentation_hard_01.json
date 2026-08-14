@@ -1,0 +1,24 @@
+{
+  "scenario_id": "presentation_hard_01",
+  "difficulty": "hard",
+  "title": "자동분류기 다중 공급사 선정과 최종 승인",
+  "messages": [
+    {"message_id":"ph01-m1","thread_id":"thread-ph01","from":"김나율 <nayul.kim@haemil-logis.example>","to":["구매팀 <buy@haemil-logis.example>"],"cc":[],"date":"2026-07-01T09:00:00+09:00","subject":"자동분류기 도입 검토","body":"출하장 자동분류기 도입을 검토합니다. 온새미기계 제안은 4억 8,000만원이며 아직 업체 선정 전입니다."},
+    {"message_id":"ph01-m2","thread_id":"thread-ph01","from":"이도운 <dowoon.lee@haemil-logis.example>","to":["김나율 <nayul.kim@haemil-logis.example>"],"cc":["재무팀 <finance@haemil-logis.example>"],"date":"2026-07-02T10:30:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"하람오토메이션은 같은 범위를 4억 5,000만원에 제안했습니다. 두 제안 모두 비교 중입니다."},
+    {"message_id":"ph01-m3","thread_id":"thread-ph01","from":"정유빈 <yubin.jeong@haemil-logis.example>","to":["구매팀 <buy@haemil-logis.example>"],"cc":[],"date":"2026-07-03T13:00:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"금년도 CAPEX에 최대 5억원이 남아 있어 예산 사용은 가능합니다. 이는 투자 승인이 아니라 가용 예산 확인입니다."},
+    {"message_id":"ph01-m4","thread_id":"thread-ph01","from":"하람오토메이션 <sales@haram-auto.example>","to":["구매팀 <buy@haemil-logis.example>"],"cc":[],"date":"2026-07-06T11:00:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"유지보수 2년을 포함한 수정 제안가는 4억 7,000만원입니다. 4억 5,000만원 제안은 유지보수 미포함으로 폐기합니다."},
+    {"message_id":"ph01-m5","thread_id":"thread-ph01","from":"김나율 <nayul.kim@haemil-logis.example>","to":["투자위원회 <capex@haemil-logis.example>"],"cc":[],"date":"2026-07-07T09:30:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"온새미기계 4억 8,000만원보다 하람오토메이션 수정안이 유리하여 하람을 우선협상대상으로 추천합니다. 아직 최종 선정 요청 단계입니다."},
+    {"message_id":"ph01-m6","thread_id":"thread-ph01","from":"박세현 <sehyun.park@haemil-logis.example>","to":["김나율 <nayul.kim@haemil-logis.example>"],"cc":[],"date":"2026-07-08T15:00:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"투자위원회는 하람오토메이션 자동분류기 4억 7,000만원 투자를 승인합니다. 구매팀은 최종 납기일을 확인해 주세요."},
+    {"message_id":"ph01-m7","thread_id":"thread-ph01","from":"이도운 <dowoon.lee@haemil-logis.example>","to":["박세현 <sehyun.park@haemil-logis.example>"],"cc":[],"date":"2026-07-09T16:30:00+09:00","subject":"RE: 자동분류기 도입 검토","body":"하람오토메이션이 9월 30일 납기를 확정했습니다. 과거 온새미기계의 4억 8,000만원 제안은 비교 기록으로만 보존하고, 하람 4억 7,000만원 조건으로 발주 진행하겠습니다."}
+  ],
+  "expected": {
+    "발신자":"이도운 <dowoon.lee@haemil-logis.example>",
+    "날짜":"2026-07-09T16:30:00+09:00",
+    "Topic":"하람오토메이션 자동분류기 도입",
+    "금액":"4억 7,000만원",
+    "Business Impact":"확인되지 않음",
+    "Thread 진행 중 변경된 내용":["후보 온새미기계·하람오토메이션 → 하람오토메이션 최종 선정","하람 제안 4억 5,000만원(유지보수 미포함) → 4억 7,000만원(유지보수 2년 포함)","업체 비교 및 예산 가용 확인 → 투자 승인 및 납기 확정"],
+    "결정된 내용":["하람오토메이션 자동분류기 4억 7,000만원 투자 승인","9월 30일 납기 조건으로 발주 진행"],
+    "Open Item":[]
+  }
+}

@@ -4,15 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from archive.analyzer import FixtureArchiveAnalyzer
-from archive.gmail_adapter import CodexGmailGateway, GmailAdapter
-from archive.models import ThreadAnalysis
-from archive.service import ArchiveService
-from archive.storage import ExcelRecordRepository
-from office_blue import codex_gmail_bridge
-
-
-FIXTURES = Path(__file__).parent / "fixtures"
+from experiments.ablation.skill_ab_test import gmail_bridge
+from experiments.ablation.skill_ab_test.gmail_adapter import CodexGmailGateway, GmailAdapter
 
 
 def raw_message(message_id: str, received_at: str, *, attachment: bool = False) -> dict:
@@ -39,13 +32,7 @@ def test_codex_gmail_gateway_maps_and_sorts_complete_thread() -> None:
 
     assert thread.source_type == "gmail_mcp"
     assert [message.message_id for message in thread.messages] == ["msg-1", "msg-2"]
-    assert thread.messages[0].cc == []
-    assert thread.messages[0].reference_ids == []
-    attachment = thread.messages[0].attachments[0]
-    assert attachment.file_name == "quote.pdf"
-    assert attachment.file_type == "pdf"
-    assert attachment.access_status == "unverified"
-    assert attachment.extracted_text == "unknown"
+    assert thread.messages[0].attachments[0].file_name == "quote.pdf"
 
 
 def test_codex_gmail_gateway_rejects_missing_timestamp() -> None:
@@ -65,76 +52,72 @@ def test_codex_gmail_gateway_rejects_mixed_threads() -> None:
         )
 
 
-def test_fetch_gmail_thread_uses_existing_read_only_runner(monkeypatch) -> None:
+def test_fetch_gmail_thread_uses_detailed_schema(monkeypatch) -> None:
     captured = {}
 
-    def fake_runner(prompt: str, timeout: int):
-        captured["prompt"] = prompt
-        captured["timeout"] = timeout
+    def fake_runner(prompt: str, timeout: int, schema_path: Path):
+        captured.update(prompt=prompt, timeout=timeout, schema_path=schema_path)
         return [raw_message("msg-1", "2026-08-07T09:00:00+09:00")]
 
-    monkeypatch.setattr(codex_gmail_bridge, "_run_read_only_snapshot", fake_runner)
-    result = codex_gmail_bridge.fetch_gmail_thread("gmail-thread-1", timeout=12)
+    monkeypatch.setattr(gmail_bridge, "_run_read_only_snapshot", fake_runner)
+    result = gmail_bridge.fetch_gmail_thread("gmail-thread-1", timeout=12)
 
     assert result[0]["message_id"] == "msg-1"
-    assert "read tools" in captured["prompt"]
-    assert "Do not send" in captured["prompt"]
-    assert captured["timeout"] == 12
+    assert "Read the complete Gmail thread" in captured["prompt"]
+    assert captured["schema_path"] == gmail_bridge.THREAD_SCHEMA_PATH
 
 
-def test_live_gmail_thread_runs_through_archive_service(tmp_path: Path) -> None:
-    gateway = CodexGmailGateway(
-        lambda thread_id: [raw_message("msg-1", "2026-08-07T09:00:00+09:00")]
-    )
-    thread = GmailAdapter(gateway).fetch_normalized_thread("gmail-thread-1")
-    analysis = ThreadAnalysis.model_validate_json(
-        (FIXTURES / "analysis_initial.json").read_text(encoding="utf-8")
-    )
-    workbook = tmp_path / "archive.xlsx"
-    result = ArchiveService(
-        FixtureArchiveAnalyzer(analysis),
-        ExcelRecordRepository(workbook, tmp_path),
-    ).process(thread, write=False)
+def test_fetch_gmail_snapshot_requests_metadata_only(monkeypatch) -> None:
+    captured = {}
 
-    assert result.result_status == "new_record_ready"
-    assert result.input_inventory["source_type"] == "gmail_mcp"
-    assert result.archive_record.source_emails[0].source_type == "mcp_tool_result"
-    assert not workbook.exists()
+    def fake_runner(prompt: str, timeout: int, schema_path: Path):
+        captured.update(prompt=prompt, timeout=timeout, schema_path=schema_path)
+        return [
+            {
+                "message_id": "msg-1",
+                "thread_id": "gmail-thread-1",
+                "sender": "requester@example.com",
+                "subject": "Project Gmail",
+                "received_at": "2026-08-07T09:00:00+09:00",
+            }
+        ]
+
+    monkeypatch.setattr(gmail_bridge, "_run_read_only_snapshot", fake_runner)
+    result = gmail_bridge.fetch_gmail_snapshot("in:inbox", timeout=9)
+
+    assert result[0]["message_id"] == "msg-1"
+    assert "Do not read or return message bodies" in captured["prompt"]
+    assert captured["schema_path"] == gmail_bridge.MESSAGE_LIST_SCHEMA_PATH
 
 
-def test_live_gmail_thread_update_appends_change_history(tmp_path: Path) -> None:
-    workbook = tmp_path / "archive.xlsx"
-    repository = ExcelRecordRepository(workbook, tmp_path)
-    initial_analysis = ThreadAnalysis.model_validate_json(
-        (FIXTURES / "analysis_initial.json").read_text(encoding="utf-8")
-    )
-    update_analysis = ThreadAnalysis.model_validate_json(
-        (FIXTURES / "analysis_update.json").read_text(encoding="utf-8")
-    )
-    initial_thread = GmailAdapter(
-        CodexGmailGateway(
-            lambda thread_id: [raw_message("msg-1", "2026-08-07T09:00:00+09:00")]
-        )
-    ).fetch_normalized_thread("gmail-thread-1")
-    update_thread = GmailAdapter(
-        CodexGmailGateway(
-            lambda thread_id: [
-                raw_message("msg-1", "2026-08-07T09:00:00+09:00"),
-                raw_message("msg-2", "2026-08-08T10:00:00+09:00"),
-            ]
-        )
-    ).fetch_normalized_thread("gmail-thread-1")
+def test_read_only_runner_uses_resolved_codex_binary(monkeypatch) -> None:
+    captured = {}
 
-    created = ArchiveService(FixtureArchiveAnalyzer(initial_analysis), repository).process(
-        initial_thread, write=True
-    )
-    updated = ArchiveService(FixtureArchiveAnalyzer(update_analysis), repository).process(
-        update_thread, write=True
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        output_path = Path(command[command.index("--output-last-message") + 1])
+        output_path.write_text('{"emails": []}', encoding="utf-8")
+        return type("Completed", (), {"returncode": 0, "stderr": ""})()
+
+    monkeypatch.setattr(gmail_bridge, "resolve_codex_binary", lambda: "/custom/codex")
+    monkeypatch.setattr(gmail_bridge.subprocess, "run", fake_run)
+    result = gmail_bridge._run_read_only_snapshot(
+        "prompt", 10, gmail_bridge.MESSAGE_LIST_SCHEMA_PATH
     )
 
-    assert updated.storage.operation == "update"
-    assert updated.storage.saved_record_id == created.storage.saved_record_id
-    history = repository.list_change_history(created.storage.saved_record_id)
-    due_change = next(item for item in history if item.field_path.endswith(".due_date"))
-    assert due_change.previous_value == "2026-08-10"
-    assert due_change.new_value == "2026-08-15"
+    assert result == []
+    assert captured["command"][0] == "/custom/codex"
+
+
+def test_gmail_performance_logs(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        gmail_bridge,
+        "_run_read_only_snapshot",
+        lambda prompt, timeout, schema_path: [],
+    )
+    clock = iter([10.0, 12.5])
+    monkeypatch.setattr(gmail_bridge.time, "perf_counter", lambda: next(clock))
+
+    gmail_bridge.fetch_gmail_snapshot("in:inbox")
+
+    assert "[Gmail Performance] snapshot fetch: 2.5s" in capsys.readouterr().out

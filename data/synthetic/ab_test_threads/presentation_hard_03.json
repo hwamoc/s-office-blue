@@ -1,0 +1,13 @@
+{
+  "scenario_id":"presentation_hard_03","difficulty":"hard","title":"냉각설비 승인 후 Scope 변경과 재승인 보류",
+  "messages":[
+    {"message_id":"ph03-m1","thread_id":"thread-ph03","from":"임하진 <hajin.lim@dalmaji-food.example>","to":["설비투자 <facility@dalmaji-food.example>"],"cc":[],"date":"2026-07-22T09:00:00+09:00","subject":"1공장 냉각설비 교체","body":"1공장 냉각기 2대 교체 견적은 1억 4,000만원입니다. 고장 정지시간 감소가 기대되나 정량 수치는 산정하지 않았습니다."},
+    {"message_id":"ph03-m2","thread_id":"thread-ph03","from":"조서율 <seoyul.jo@dalmaji-food.example>","to":["임하진 <hajin.lim@dalmaji-food.example>"],"cc":[],"date":"2026-07-23T11:00:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"1억 4,000만원 예산을 승인합니다."},
+    {"message_id":"ph03-m3","thread_id":"thread-ph03","from":"권도윤 <doyoon.kwon@dalmaji-food.example>","to":["설비투자 <facility@dalmaji-food.example>"],"cc":[],"date":"2026-07-24T15:00:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"냉각기 2대 교체를 최종 승인합니다. 발주 준비를 진행하세요."},
+    {"message_id":"ph03-m4","thread_id":"thread-ph03","from":"임하진 <hajin.lim@dalmaji-food.example>","to":["설비투자 <facility@dalmaji-food.example>"],"cc":[],"date":"2026-07-27T09:30:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"현장 점검에서 배관 부식이 발견되어 배관 80m 교체를 Scope에 추가해야 합니다. 기존 승인 범위를 벗어나 발주를 멈췄습니다."},
+    {"message_id":"ph03-m5","thread_id":"thread-ph03","from":"새론냉열 <quote@saeron-cooling.example>","to":["설비투자 <facility@dalmaji-food.example>"],"cc":[],"date":"2026-07-28T12:00:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"냉각기 2대와 배관 80m를 포함한 수정 견적은 1억 9,500만원입니다. 메일에 인용된 기존 1억 4,000만원은 냉각기만 포함한 과거 견적입니다."},
+    {"message_id":"ph03-m6","thread_id":"thread-ph03","from":"조서율 <seoyul.jo@dalmaji-food.example>","to":["임하진 <hajin.lim@dalmaji-food.example>"],"cc":[],"date":"2026-07-29T14:00:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"추가 5,500만원은 현재 예산에 없습니다. 다음 달 전용 가능성을 검토할 예정이며 승인된 것은 아닙니다."},
+    {"message_id":"ph03-m7","thread_id":"thread-ph03","from":"권도윤 <doyoon.kwon@dalmaji-food.example>","to":["설비투자 <facility@dalmaji-food.example>"],"cc":[],"date":"2026-07-30T16:00:00+09:00","subject":"RE: 1공장 냉각설비 교체","body":"기존 2대 교체 승인은 Scope 변경으로 효력이 없습니다. 1억 9,500만원 수정안은 재승인 전까지 보류하고 발주하지 마세요."}
+  ],
+  "expected":{"발신자":"권도윤 <doyoon.kwon@dalmaji-food.example>","날짜":"2026-07-30T16:00:00+09:00","Topic":"냉각기 및 배관 교체 Scope 변경 재승인","금액":"1억 9,500만원(수정 견적, 미승인)","Business Impact":"고장 정지시간 감소 기대(정량 수치 확인되지 않음)","Thread 진행 중 변경된 내용":["Scope 냉각기 2대 → 냉각기 2대 및 배관 80m","금액 1억 4,000만원 → 1억 9,500만원","최종 승인 및 발주 준비 → Scope 변경으로 기존 승인 무효 및 재승인 보류"],"결정된 내용":["기존 냉각기 2대 교체 승인 무효","수정안 재승인 전까지 보류 및 발주 금지"],"Open Item":["추가 예산 전용 가능성 검토","1억 9,500만원 수정안 재승인"]}
+}

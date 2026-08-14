@@ -4,4 +4,5 @@
 - 작업 위치: `dev/05-ablation/work/`
 - 입력: `experiments/ablation/email-classifier/`
 - 승격 대상: `experiments/ablation/`
+- 실험용 Skill 후보: `dev/05-ablation/work/skills/`
 - 완료: 각 실행이 새 `experiments/instances/<run-id>/`를 만들고 자동 품질 점수를 주장하지 않는다.
