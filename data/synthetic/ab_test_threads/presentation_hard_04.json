@@ -1,0 +1,13 @@
+{
+  "scenario_id":"presentation_hard_04","difficulty":"hard","title":"피킹로봇 PoC 승인과 본투자 미승인",
+  "messages":[
+    {"message_id":"ph04-m1","thread_id":"thread-ph04","from":"백주원 <juwon.baek@onmaeum-fulfill.example>","to":["혁신위원회 <innovation@onmaeum-fulfill.example>"],"cc":[],"date":"2026-08-03T09:00:00+09:00","subject":"피킹로봇 PoC 및 확대 도입 검토","body":"나래로보틱스가 PoC 2,800만원, 전체 30대 도입 5억 4,000만원을 제안했습니다. 생산성 개선 가능성은 있으나 아직 측정 자료는 없습니다."},
+    {"message_id":"ph04-m2","thread_id":"thread-ph04","from":"정다엘 <dael.jeong@onmaeum-fulfill.example>","to":["백주원 <juwon.baek@onmaeum-fulfill.example>"],"cc":[],"date":"2026-08-04T11:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"혁신위원회는 6주 PoC 비용 2,800만원만 승인합니다. 5억 4,000만원 본투자는 별도 심의 대상입니다."},
+    {"message_id":"ph04-m3","thread_id":"thread-ph04","from":"백주원 <juwon.baek@onmaeum-fulfill.example>","to":["혁신위원회 <innovation@onmaeum-fulfill.example>"],"cc":[],"date":"2026-09-16T10:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"PoC를 완료했습니다. 테스트 구역에서 시간당 피킹 건수가 410건에서 455건으로 측정됐습니다."},
+    {"message_id":"ph04-m4","thread_id":"thread-ph04","from":"나래로보틱스 <sales@narae-robot.example>","to":["혁신위원회 <innovation@onmaeum-fulfill.example>"],"cc":[],"date":"2026-09-17T13:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"PoC 결과를 반영해 20대 본투자안을 3억 9,000만원에 제안합니다. 과거 30대 5억 4,000만원 제안은 철회합니다."},
+    {"message_id":"ph04-m5","thread_id":"thread-ph04","from":"유단비 <danbi.yoo@onmaeum-fulfill.example>","to":["혁신위원회 <innovation@onmaeum-fulfill.example>"],"cc":[],"date":"2026-09-18T14:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"Finance는 3억 9,000만원의 차년도 예산 편성 가능성을 검토할 수 있습니다. 현재 가용 예산이나 승인을 의미하지 않습니다."},
+    {"message_id":"ph04-m6","thread_id":"thread-ph04","from":"정다엘 <dael.jeong@onmaeum-fulfill.example>","to":["백주원 <juwon.baek@onmaeum-fulfill.example>"],"cc":[],"date":"2026-09-21T15:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"PoC 종료는 승인합니다. 본투자는 다른 센터 적용성 검증과 차년도 예산 확정 후 재심의합니다."},
+    {"message_id":"ph04-m7","thread_id":"thread-ph04","from":"백주원 <juwon.baek@onmaeum-fulfill.example>","to":["정다엘 <dael.jeong@onmaeum-fulfill.example>"],"cc":[],"date":"2026-09-22T16:00:00+09:00","subject":"RE: 피킹로봇 PoC 및 확대 도입 검토","body":"PoC 비용 정산은 완료했습니다. 본투자용 타 센터 검증 일정은 아직 정하지 못했습니다."}
+  ],
+  "expected":{"발신자":"백주원 <juwon.baek@onmaeum-fulfill.example>","날짜":"2026-09-22T16:00:00+09:00","Topic":"피킹로봇 PoC 종료 및 본투자 재심의","금액":"PoC 2,800만원(승인·정산 완료); 본투자 제안 3억 9,000만원(미승인)","Business Impact":"테스트 구역 시간당 피킹 410건 → 455건 측정","Thread 진행 중 변경된 내용":["PoC 승인 → PoC 완료 및 비용 정산 완료","본투자 범위 30대 → 20대","본투자 제안 5억 4,000만원 → 3억 9,000만원","본투자 제안 → 예산·적용성 검증 후 재심의"],"결정된 내용":["PoC 종료 승인 및 비용 정산 완료","본투자는 미승인 상태로 재심의 예정"],"Open Item":["타 센터 적용성 검증 일정 확정","차년도 예산 확정","본투자 재심의"]}
+}

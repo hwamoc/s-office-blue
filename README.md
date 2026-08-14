@@ -46,5 +46,15 @@ python experiments/ablation/email-classifier/run.py
 실행합니다. 결과는 `experiments/instances/<run-id>/`에 저장하며 자동 점수나 통계적 결론을
 만들지 않습니다.
 
+Gmail thread에 대해 dev Skill 유무를 비교하는 Streamlit 실험은 production UI와 분리되어
+있으며 다음 명령으로 실행합니다.
+
+```bash
+./run_experiment.sh
+```
+
+실험 entrypoint는 `experiments/ablation/skill_ab_test/streamlit_app.py`이며, 실험용 Skill은
+`dev/05-ablation/work/skills/`에 있습니다.
+
 새 작업은 `dev/<task-id>/work/`에서 진행하고 검토된 결과만 정식 폴더로 승격합니다. 실제
 Gmail snapshot, 실행 결과, 토큰과 provider ID는 Git에 저장하지 않습니다.

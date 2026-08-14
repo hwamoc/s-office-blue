@@ -1,0 +1,14 @@
+{
+  "scenario_id":"presentation_hard_05","difficulty":"hard","title":"Cross-dock 임차 증설 승인 후 최종 취소",
+  "messages":[
+    {"message_id":"ph05-m1","thread_id":"thread-ph05","from":"문서하 <seoha.moon@barun-chain.example>","to":["투자팀 <capex@barun-chain.example>"],"cc":[],"date":"2026-10-05T09:00:00+09:00","subject":"서부 Cross-dock 임차 증설","body":"가람물류센터 A동 3년 임차안은 연 2억 4,000만원입니다. 배송거리 단축이 예상되지만 절감액은 산정하지 않았습니다."},
+    {"message_id":"ph05-m2","thread_id":"thread-ph05","from":"고예원 <yewon.ko@barun-chain.example>","to":["문서하 <seoha.moon@barun-chain.example>"],"cc":[],"date":"2026-10-06T10:30:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"Finance는 연 2억 4,000만원 예산을 승인합니다."},
+    {"message_id":"ph05-m3","thread_id":"thread-ph05","from":"강지안 <jian.kang@barun-chain.example>","to":["투자팀 <capex@barun-chain.example>"],"cc":[],"date":"2026-10-07T14:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"투자위원회는 A동 임차를 승인합니다. 임대차 계약은 Legal 검토 후 체결하세요."},
+    {"message_id":"ph05-m4","thread_id":"thread-ph05","from":"윤리안 <rian.yoon@barun-chain.example>","to":["투자팀 <capex@barun-chain.example>"],"cc":[],"date":"2026-10-08T15:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"Legal 검토를 완료했습니다. 중도해지 조항은 반영됐지만 계약 서명은 아직입니다."},
+    {"message_id":"ph05-m5","thread_id":"thread-ph05","from":"가람물류센터 <lease@garam-center.example>","to":["문서하 <seoha.moon@barun-chain.example>"],"cc":[],"date":"2026-10-12T11:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"A동 대신 B동을 제안합니다. 과거 A동 연 2억 4,000만원과 달리 B동은 연 2억 1,000만원이며 면적은 20% 작습니다."},
+    {"message_id":"ph05-m6","thread_id":"thread-ph05","from":"문서하 <seoha.moon@barun-chain.example>","to":["투자팀 <capex@barun-chain.example>"],"cc":[],"date":"2026-10-13T13:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"B동은 필수 분류라인이 들어가지 않아 운영 요구를 충족하지 못합니다. A동은 다른 임차인과 계약되어 더 이상 선택할 수 없습니다."},
+    {"message_id":"ph05-m7","thread_id":"thread-ph05","from":"강지안 <jian.kang@barun-chain.example>","to":["문서하 <seoha.moon@barun-chain.example>"],"cc":[],"date":"2026-10-14T16:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"기존 A동 임차 승인을 철회하고 Cross-dock 증설을 최종 취소합니다. B동 2억 1,000만원 제안도 승인하지 않습니다. Finance는 확보 예산을 해제해 주세요."},
+    {"message_id":"ph05-m8","thread_id":"thread-ph05","from":"고예원 <yewon.ko@barun-chain.example>","to":["강지안 <jian.kang@barun-chain.example>"],"cc":[],"date":"2026-10-15T10:00:00+09:00","subject":"RE: 서부 Cross-dock 임차 증설","body":"연 2억 4,000만원 확보 예산을 해제했습니다. 계약은 체결되지 않았으며 추가 조치는 없습니다."}
+  ],
+  "expected":{"발신자":"고예원 <yewon.ko@barun-chain.example>","날짜":"2026-10-15T10:00:00+09:00","Topic":"서부 Cross-dock 임차 증설 최종 취소","금액":"없음(투자 취소; A동 연 2억 4,000만원 및 B동 연 2억 1,000만원 모두 미집행)","Business Impact":"배송거리 단축 예상만 제시되었으며 정량 효과 확인되지 않음","Thread 진행 중 변경된 내용":["A동 연 2억 4,000만원 승인 → A동 임차 불가","대안 B동 연 2억 1,000만원 제안 → 운영 요구 미충족으로 미승인","투자 승인 → 승인 철회 및 증설 최종 취소","Legal 검토 완료 → 계약 미체결","예산 확보 → 예산 해제"],"결정된 내용":["A동 임차 승인 철회","B동 제안 미승인","Cross-dock 증설 최종 취소","확보 예산 해제","계약 미체결"],"Open Item":[]}
+}
