@@ -12,5 +12,11 @@ baseline, treatment, 관찰 메모를 둔다. instance는 Git에 커밋하지 �
 python experiments/ablation/run.py email-classifier
 ```
 
+같은 Harness를 Streamlit에서 실행하고 결과를 나란히 확인할 수 있다.
+
+```powershell
+streamlit run experiments/ablation/streamlit_app.py
+```
+
 실험 폴더에는 실행 코드 대신 `experiment.json`, `prompt.md`, 관찰 양식만 둔다. baseline과
 treatment는 입력, 요청문, 모델, reasoning effort가 같고 treatment에만 대상 Skill을 노출한다.
