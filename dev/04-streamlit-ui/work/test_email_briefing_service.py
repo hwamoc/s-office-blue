@@ -23,8 +23,8 @@ def test_classify_emails_uses_one_codex_run_and_indexes_results() -> None:
     assert results["mail-1"].parsed == response[0]
     assert results["mail-2"].parsed == response[1]
     assert run.call_args.kwargs["payload"]["emails"][1]["case_id"] == "mail-2"
-    assert ".agents/skills/email-classifier/SKILL.md" in run.call_args.kwargs["prompt"]
-    assert run.call_args.kwargs["skill"] == "email-classifier"
+    assert ".agents/skills/dev-email-classifier/SKILL.md" in run.call_args.kwargs["prompt"]
+    assert run.call_args.kwargs["skill"] == "dev-email-classifier"
     assert run.call_args.kwargs["model"] == "test-model"
     assert run.call_args.kwargs["reasoning_effort"] == "low"
 

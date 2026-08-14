@@ -4,7 +4,14 @@ import json
 from typing import Any
 
 from main_service.codex_runner import CodexResult, CodexRunError, run_codex
-from main_service.skill_registry import PROJECT_ROOT
+from main_service.skill_registry import PROJECT_ROOT, SKILLS
+
+
+DEV_CLASSIFIER_SKILL = "dev-email-classifier"
+DEV_CLASSIFIER_DIR = (
+    PROJECT_ROOT / "dev" / "01-email-classifier" / "work" / "email-classifier"
+)
+SKILLS[DEV_CLASSIFIER_SKILL] = DEV_CLASSIFIER_DIR
 
 
 def _taxonomy() -> str:
@@ -33,13 +40,13 @@ def classify_emails(
 
     batch_result = run_codex(
         prompt=(
-            ".agents/skills/email-classifier/SKILL.md를 먼저 읽고 그 절차를 따르세요. "
+            ".agents/skills/dev-email-classifier/SKILL.md를 먼저 읽고 그 절차를 따르세요. "
             "input.json의 emails 배열에 있는 모든 이메일을 제공된 국문 taxonomy로 "
             "각각 분류하세요. 입력 순서와 case_id를 유지하고, 각 항목에 분류 근거와 "
             "다음 단계를 포함한 JSON 배열만 반환하세요."
         ),
         payload={"emails": normalized_emails, "taxonomy": _taxonomy()},
-        skill="email-classifier",
+        skill=DEV_CLASSIFIER_SKILL,
         model=model,
         reasoning_effort="low",
     )
