@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, timedelta
 from html import escape
@@ -20,11 +21,17 @@ from email_briefing_service import (
     BriefingErrorCode,
     BriefingServiceError,
     brief_gmail,
+    brief_gmail_message,
     classify_emails,
 )
 
 
 DATA_DIR = PROJECT_ROOT / "data" / "synthetic" / "emails"
+GMAIL_PREFETCH_EXECUTOR = ThreadPoolExecutor(max_workers=1)
+GMAIL_PREFETCHES: dict[
+    tuple[str, int, str | None],
+    Future[tuple[list[dict[str, Any]], dict[str, CodexResult], str]],
+] = {}
 
 
 @dataclass(frozen=True)
@@ -110,7 +117,48 @@ def inject_style() -> None:
         .stButton > button { border-radius: 8px; font-size: .8rem; font-weight: 650; min-height: 34px; }
         .stButton > button[kind="primary"] { background: var(--ink); border-color: var(--ink); }
         .stButton > button[kind="secondary"] { border-color: #e7e7e7; color: #555; }
-        [data-testid="stPopover"] button { border-color: #e7e7e7; }
+        [data-testid="stPopover"] > div > button,
+        [data-testid="stPopover"] button[kind="secondary"] {
+            background: #ffffff !important;
+            border-color: #dedee3 !important;
+            color: #303036 !important;
+        }
+        [data-testid="stPopover"] > div > button:hover,
+        [data-testid="stPopover"] button[kind="secondary"]:hover {
+            background: #f5f5f7 !important;
+            border-color: #cfcfd6 !important;
+            color: #171717 !important;
+        }
+        [data-testid="stPopover"] button *,
+        [data-testid="stPopover"] button:hover * { color: inherit !important; }
+        [data-testid="stStatusWidget"] {
+            background: #f7f7f8 !important;
+            border: 1px solid #e5e5e8 !important;
+            color: #242424 !important;
+        }
+        [data-testid="stStatusWidget"] summary,
+        [data-testid="stStatusWidget"] summary:hover,
+        [data-testid="stStatusWidget"] summary *,
+        [data-testid="stStatusWidget"] [data-testid="stMarkdownContainer"],
+        [data-testid="stStatusWidget"] [data-testid="stMarkdownContainer"] * {
+            color: #242424 !important;
+        }
+        .briefing-status { display: flex; align-items: center; gap: .7rem;
+            padding: .9rem 1rem; border-radius: 12px; font-size: .86rem;
+            font-weight: 700; line-height: 1.4; margin: .35rem 0 .8rem; }
+        .briefing-status-loading { color: #1b64da; background: #f2f8ff;
+            border: 1px solid #d6e9ff; }
+        .briefing-status-complete { color: #087f5b; background: #edfff8;
+            border: 1px solid #c8f5e4; }
+        .briefing-status-error { color: #d33b45; background: #fff1f2;
+            border: 1px solid #ffd5d8; }
+        .briefing-pulse { width: 9px; height: 9px; flex: 0 0 9px;
+            border-radius: 50%; background: currentColor;
+            animation: briefing-pulse 1.25s ease-in-out infinite; }
+        @keyframes briefing-pulse {
+            0%, 100% { opacity: .3; transform: scale(.82); }
+            50% { opacity: 1; transform: scale(1); }
+        }
         [data-testid="stAlert"] { border-radius: 8px; font-size: .82rem; }
         hr { border-color: var(--line) !important; }
         </style>
@@ -185,33 +233,62 @@ def run_briefing(items: list[MailItem], model: str | None) -> None:
     st.session_state.selected_mail = items[0].key if items else None
 
 
-def run_gmail_briefing(query: str, limit: int, model: str | None) -> list[MailItem]:
-    with st.status("Gmail을 조회하고 브리핑하고 있습니다.", expanded=True) as status:
-        try:
-            emails, results = brief_gmail(query, max_results=limit, model=model)
-        except BriefingServiceError as exc:
-            st.session_state.briefing_error = {
-                "code": exc.code.value,
-                "message": exc.user_message,
-            }
-            _ = status.update(label="브리핑에 실패했습니다.", state="error")
-            return []
-
-        items = [MailItem(data=email) for email in emails]
-        st.session_state.gmail_items = items
-        st.session_state.classifications = results
-        st.session_state.classification_errors = {}
-        st.session_state.briefing_error = None
-        st.session_state.selected_mail = items[0].key if items else None
-        _ = status.update(
-            label=f"메일 {len(items)}개 브리핑 완료",
-            state="complete",
-            expanded=False,
+def gmail_prefetch(
+    query: str, limit: int, model: str | None
+) -> Future[tuple[list[dict[str, Any]], dict[str, CodexResult], str]]:
+    key = (query, limit, model)
+    future = GMAIL_PREFETCHES.get(key)
+    if future is None:
+        future = GMAIL_PREFETCH_EXECUTOR.submit(
+            brief_gmail, query, max_results=limit, model=model
         )
-        return items
+        GMAIL_PREFETCHES[key] = future
+    return future
 
 
-def render_mail_list(items: list[MailItem], classifications: dict[str, CodexResult]) -> None:
+def run_gmail_briefing(query: str, limit: int, model: str | None) -> list[MailItem]:
+    progress = st.empty()
+    progress.markdown(
+        '<div class="briefing-status briefing-status-loading">'
+        '<span class="briefing-pulse"></span>'
+        '<span>Gmail을 조회하고 브리핑하고 있습니다.</span></div>',
+        unsafe_allow_html=True,
+    )
+    try:
+        emails, results, account_name = gmail_prefetch(query, limit, model).result()
+    except BriefingServiceError as exc:
+        GMAIL_PREFETCHES.pop((query, limit, model), None)
+        st.session_state.briefing_error = {
+            "code": exc.code.value,
+            "message": exc.user_message,
+        }
+        progress.markdown(
+            '<div class="briefing-status briefing-status-error">'
+            '<span>브리핑에 실패했습니다.</span></div>',
+            unsafe_allow_html=True,
+        )
+        return []
+
+    items = [MailItem(data=email) for email in emails]
+    st.session_state.gmail_items = items
+    st.session_state.gmail_account_name = account_name
+    st.session_state.classifications = results
+    st.session_state.classification_errors = {}
+    st.session_state.briefing_error = None
+    st.session_state.selected_mail = items[0].key if items else None
+    progress.markdown(
+        '<div class="briefing-status briefing-status-complete">'
+        f'<span>메일 {len(items)}개 브리핑 완료</span></div>',
+        unsafe_allow_html=True,
+    )
+    return items
+
+
+def render_mail_list(
+    items: list[MailItem],
+    classifications: dict[str, CodexResult],
+    model: str | None,
+) -> None:
     st.markdown('<div class="mail-list-title">분석 대상 메일</div>', unsafe_allow_html=True)
     st.caption(f"현재 조회 범위 · {len(items)}건")
     for item in items:
@@ -230,14 +307,36 @@ def render_mail_list(items: list[MailItem], classifications: dict[str, CodexResu
                     unsafe_allow_html=True,
                 )
             if action.button("보기", key=f"open-{item.key}", use_container_width=True):
-                st.session_state.selected_mail = item.key
-                st.session_state.detail_result = None
+                if item.data.get("body_loaded") is False:
+                    with st.spinner("선택한 메일 본문을 불러오고 있습니다."):
+                        try:
+                            email, briefing = brief_gmail_message(
+                                item.key, model=model
+                            )
+                        except BriefingServiceError as exc:
+                            st.error(exc.user_message)
+                        else:
+                            gmail_items = st.session_state.get("gmail_items", [])
+                            st.session_state.gmail_items = [
+                                MailItem(data=email)
+                                if existing.key == item.key
+                                else existing
+                                for existing in gmail_items
+                            ]
+                            classifications[item.key] = briefing
+                            st.session_state.classifications = classifications
+                            st.session_state.selected_mail = item.key
+                            st.session_state.detail_result = None
+                            st.rerun()
+                else:
+                    st.session_state.selected_mail = item.key
+                    st.session_state.detail_result = None
 
 
 def render_detail(item: MailItem, classification: CodexResult | None, model: str | None) -> None:
     st.markdown('<div class="pane-label">검토 브리핑</div>', unsafe_allow_html=True)
     with st.container():
-        st.caption("원문")
+        st.caption("원문" if item.data.get("body_loaded", True) else "Gmail 검색 요약")
         st.markdown(
             f'<div class="detail-sender">{escape(str(item.data.get("sender", "발신인 없음")))}</div>'
             f'<div class="detail-subject">{escape(str(item.data.get("subject", "제목 없음")))}</div>'
@@ -336,14 +435,18 @@ def main() -> None:
         st.markdown('<div class="nav-item">논의·질의</div>', unsafe_allow_html=True)
         st.markdown('<div class="nav-item">공지·일반</div>', unsafe_allow_html=True)
         st.markdown('<div class="nav-item">직접 확인 필요</div>', unsafe_allow_html=True)
-        st.markdown('<div class="pane-label">데이터</div>', unsafe_allow_html=True)
-        source_status = "Gmail" if source == "gmail" else "테스트 모드"
+        st.markdown('<div class="pane-label">계정</div>', unsafe_allow_html=True)
+        source_status = (
+            st.session_state.get("gmail_account_name", "연결 확인 전")
+            if source == "gmail"
+            else "테스트 모드"
+        )
         st.markdown(
             f'<div class="source-status">{source_status}</div>',
             unsafe_allow_html=True,
         )
     with list_column:
-        render_mail_list(selected, classifications)
+        render_mail_list(selected, classifications, model)
     selected_key = st.session_state.get("selected_mail")
     selected_item = next((item for item in selected if item.key == selected_key), None)
     with detail_column:
