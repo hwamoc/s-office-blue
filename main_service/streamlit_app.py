@@ -5,7 +5,12 @@ import json
 import streamlit as st
 
 from main_service.codex_runner import CodexResult
-from main_service.service import classify_email, review_discussion_email, review_purchase_email
+from main_service.service import (
+    classify_email,
+    load_gmail_inbox,
+    review_discussion_email,
+    review_purchase_email,
+)
 from main_service.skill_registry import PROJECT_ROOT
 
 
@@ -32,13 +37,37 @@ def main() -> None:
         return
 
     with st.sidebar:
-        selected = st.selectbox("합성 이메일", samples, format_func=lambda path: path.stem)
+        source = st.radio("입력 소스", ("합성 데이터", "Gmail 받은편지함"))
+        if source == "Gmail 받은편지함":
+            gmail_query = st.text_input(
+                "Gmail 검색어", value="in:inbox is:unread newer_than:7d"
+            )
+            if st.button("Gmail 새로고침", use_container_width=True):
+                with st.spinner("Gmail을 읽고 있습니다..."):
+                    try:
+                        st.session_state.gmail_messages = load_gmail_inbox(gmail_query)
+                    except (ValueError, RuntimeError) as exc:
+                        st.error(str(exc))
+            gmail_messages = st.session_state.get("gmail_messages", [])
+            if not gmail_messages:
+                st.info("새로고침을 눌러 Gmail을 불러오세요.")
+                return
+            selected_index = st.selectbox(
+                "Gmail 이메일",
+                range(len(gmail_messages)),
+                format_func=lambda index: gmail_messages[index].get("subject") or "(제목 없음)",
+            )
+            email = gmail_messages[selected_index]
+            selected_key = f"gmail:{email.get('message_id', selected_index)}"
+        else:
+            selected = st.selectbox("합성 이메일", samples, format_func=lambda path: path.stem)
+            email = json.loads(selected.read_text(encoding="utf-8"))
+            selected_key = f"synthetic:{selected}"
         model_text = st.text_input("Codex 모델(선택)", value="")
         st.caption("비워 두면 로컬 Codex 기본 모델을 사용합니다.")
 
-    email = json.loads(selected.read_text(encoding="utf-8"))
-    if st.session_state.get("sample_key") != str(selected):
-        st.session_state.sample_key = str(selected)
+    if st.session_state.get("sample_key") != selected_key:
+        st.session_state.sample_key = selected_key
         st.session_state.classification = None
         st.session_state.purchase_review = None
         st.session_state.discussion_review = None
