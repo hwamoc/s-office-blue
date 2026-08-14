@@ -6,6 +6,7 @@ from email_briefing_service import (
     BriefingErrorCode,
     BriefingServiceError,
     brief_gmail,
+    brief_gmail_message,
     classify_emails,
 )
 from main_service.codex_runner import CodexResult
@@ -47,23 +48,34 @@ def test_classify_emails_accepts_wrapped_results() -> None:
 
 
 def test_brief_gmail_fetches_then_classifies() -> None:
-    emails = [{"message_id": "mail-1", "subject": "테스트"}]
-    classified = {"mail-1": CodexResult(text="{}", parsed={})}
+    payload = {
+        "account": {"name": "blue", "nickname": None},
+        "results": [
+            {
+                "email": {"message_id": "mail-1", "subject": "테스트"},
+                "briefing": {"label": "공지", "summary": "요약"},
+            }
+        ]
+    }
 
-    with (
-        patch("email_briefing_service.fetch_messages", return_value=emails) as fetch,
-        patch("email_briefing_service.classify_emails", return_value=classified) as classify,
-    ):
-        result = brief_gmail("in:inbox is:unread", max_results=5, model="test-model")
+    with patch(
+        "email_briefing_service._run_gmail_briefing_codex", return_value=payload
+    ) as run:
+        emails, results, account_name = brief_gmail(
+            "in:inbox is:unread", max_results=5, model="test-model"
+        )
 
-    assert result == (emails, classified)
-    fetch.assert_called_once_with("in:inbox is:unread", max_results=5)
-    classify.assert_called_once_with(emails, "test-model")
+    run.assert_called_once_with(
+        "in:inbox is:unread", max_results=5, model="test-model"
+    )
+    assert emails[0]["case_id"] == "mail-1"
+    assert results["mail-1"].parsed["label"] == "공지"
+    assert account_name == "blue"
 
 
 def test_brief_gmail_maps_auth_required() -> None:
     with patch(
-        "email_briefing_service.fetch_messages",
+        "email_briefing_service._run_gmail_briefing_codex",
         side_effect=RuntimeError("Gmail 조회 실패: Auth required"),
     ):
         with pytest.raises(BriefingServiceError) as caught:
@@ -74,10 +86,24 @@ def test_brief_gmail_maps_auth_required() -> None:
 
 def test_brief_gmail_maps_codex_unavailable() -> None:
     with patch(
-        "email_briefing_service.fetch_messages",
+        "email_briefing_service._run_gmail_briefing_codex",
         side_effect=RuntimeError("failed to initialize in-process app-server client"),
     ):
         with pytest.raises(BriefingServiceError) as caught:
             brief_gmail("in:inbox", max_results=5)
 
     assert caught.value.code == BriefingErrorCode.CODEX_UNAVAILABLE
+
+
+def test_brief_gmail_message_returns_loaded_body() -> None:
+    payload = {
+        "email": {"message_id": "mail-1", "body": "본문"},
+        "briefing": {"label": "구매 요청", "summary": "요약"},
+    }
+    with patch(
+        "email_briefing_service._run_connected_gmail_skill", return_value=payload
+    ):
+        email, briefing = brief_gmail_message("mail-1")
+
+    assert email["body_loaded"] is True
+    assert briefing.parsed["label"] == "구매 요청"
