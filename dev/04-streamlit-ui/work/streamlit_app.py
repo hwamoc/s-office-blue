@@ -11,11 +11,12 @@ import streamlit as st
 
 from main_service.codex_runner import CodexResult
 from main_service.service import (
-    classify_email,
     review_discussion_email,
     review_purchase_email,
 )
 from main_service.skill_registry import PROJECT_ROOT
+
+from email_briefing_service import classify_emails
 
 
 DATA_DIR = PROJECT_ROOT / "data" / "synthetic" / "emails"
@@ -143,14 +144,24 @@ def render_toolbar(
 def run_briefing(items: list[MailItem], model: str | None) -> None:
     results: dict[str, CodexResult] = {}
     errors: dict[str, str] = {}
-    progress = st.progress(0, text="메일을 분석하고 있습니다.")
-    for index, item in enumerate(items, start=1):
+    with st.status(
+        f"메일 {len(items)}개를 한 번에 분석하고 있습니다.", expanded=True
+    ) as status:
+        st.write("분석이 끝나면 메일별 브리핑 결과가 함께 표시됩니다.")
         try:
-            results[item.key] = classify_email(item.data, model)
+            results = classify_emails([item.data for item in items], model)
+            for item in items:
+                if item.key not in results:
+                    errors[item.key] = "일괄 분석 결과에서 이 메일의 결과를 찾지 못했습니다."
+            _ = status.update(
+                label=f"메일 {len(results)}/{len(items)}개 분석 완료",
+                state="complete",
+                expanded=False,
+            )
         except Exception as exc:
-            errors[item.key] = f"{type(exc).__name__}: {exc}"
-        progress.progress(index / len(items), text=f"{index}/{len(items)} 분석 완료")
-    progress.empty()
+            message = f"{type(exc).__name__}: {exc}"
+            errors = {item.key: message for item in items}
+            _ = status.update(label="메일 분석에 실패했습니다.", state="error")
     st.session_state.classifications = results
     st.session_state.classification_errors = errors
     st.session_state.selected_mail = items[0].key if items else None
@@ -195,7 +206,10 @@ def render_detail(item: MailItem, classification: CodexResult | None, model: str
         if value is None:
             st.caption("상단에서 브리핑을 생성하면 근거, 누락 정보와 다음 행동을 정리합니다.")
             return
-        st.json(value) if isinstance(value, (dict, list)) else st.write(value)
+        if isinstance(value, (dict, list)):
+            st.json(value)
+        else:
+            st.write(value)
 
         group = category_group(classification_name(value))
         if group == "구매·승인·계약":
@@ -216,7 +230,10 @@ def render_detail(item: MailItem, classification: CodexResult | None, model: str
             st.divider()
             st.markdown("##### 검토 브리핑")
             detail_value = result_value(detail)
-            st.json(detail_value) if isinstance(detail_value, (dict, list)) else st.write(detail_value)
+            if isinstance(detail_value, (dict, list)):
+                st.json(detail_value)
+            else:
+                st.write(detail_value)
 
 
 def main() -> None:
