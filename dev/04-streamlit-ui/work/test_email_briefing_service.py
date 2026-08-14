@@ -1,6 +1,13 @@
 from unittest.mock import patch
 
-from email_briefing_service import classify_emails
+import pytest
+
+from email_briefing_service import (
+    BriefingErrorCode,
+    BriefingServiceError,
+    brief_gmail,
+    classify_emails,
+)
 from main_service.codex_runner import CodexResult
 
 
@@ -37,3 +44,40 @@ def test_classify_emails_accepts_wrapped_results() -> None:
         results = classify_emails([{"case_id": "mail-1"}])
 
     assert results["mail-1"].parsed == response["results"][0]
+
+
+def test_brief_gmail_fetches_then_classifies() -> None:
+    emails = [{"message_id": "mail-1", "subject": "테스트"}]
+    classified = {"mail-1": CodexResult(text="{}", parsed={})}
+
+    with (
+        patch("email_briefing_service.fetch_messages", return_value=emails) as fetch,
+        patch("email_briefing_service.classify_emails", return_value=classified) as classify,
+    ):
+        result = brief_gmail("in:inbox is:unread", max_results=5, model="test-model")
+
+    assert result == (emails, classified)
+    fetch.assert_called_once_with("in:inbox is:unread", max_results=5)
+    classify.assert_called_once_with(emails, "test-model")
+
+
+def test_brief_gmail_maps_auth_required() -> None:
+    with patch(
+        "email_briefing_service.fetch_messages",
+        side_effect=RuntimeError("Gmail 조회 실패: Auth required"),
+    ):
+        with pytest.raises(BriefingServiceError) as caught:
+            brief_gmail("in:inbox", max_results=5)
+
+    assert caught.value.code == BriefingErrorCode.AUTH_REQUIRED
+
+
+def test_brief_gmail_maps_codex_unavailable() -> None:
+    with patch(
+        "email_briefing_service.fetch_messages",
+        side_effect=RuntimeError("failed to initialize in-process app-server client"),
+    ):
+        with pytest.raises(BriefingServiceError) as caught:
+            brief_gmail("in:inbox", max_results=5)
+
+    assert caught.value.code == BriefingErrorCode.CODEX_UNAVAILABLE

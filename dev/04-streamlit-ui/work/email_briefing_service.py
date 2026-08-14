@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
+from enum import Enum
 from typing import Any
 
 from main_service.codex_runner import CodexResult, CodexRunError, run_codex
+from main_service.gmail_reader import fetch_messages
 from main_service.skill_registry import PROJECT_ROOT, SKILLS
 
 
@@ -12,6 +15,21 @@ DEV_CLASSIFIER_DIR = (
     PROJECT_ROOT / "dev" / "01-email-classifier" / "work" / "email-classifier"
 )
 SKILLS[DEV_CLASSIFIER_SKILL] = DEV_CLASSIFIER_DIR
+
+
+class BriefingErrorCode(str, Enum):
+    AUTH_REQUIRED = "AUTH_REQUIRED"
+    CODEX_UNAVAILABLE = "CODEX_UNAVAILABLE"
+    TEMPORARY_ERROR = "TEMPORARY_ERROR"
+
+
+@dataclass(frozen=True)
+class BriefingServiceError(RuntimeError):
+    code: BriefingErrorCode
+    user_message: str
+
+    def __str__(self) -> str:
+        return self.user_message
 
 
 def _taxonomy() -> str:
@@ -70,3 +88,33 @@ def classify_emails(
             parsed=item,
         )
     return results
+
+
+def brief_gmail(
+    query: str, *, max_results: int, model: str | None = None
+) -> tuple[list[dict[str, Any]], dict[str, CodexResult]]:
+    """Gmail 조회와 분류를 한 번의 사용자 작업으로 처리한다."""
+    try:
+        emails = fetch_messages(query, max_results=max_results)
+    except RuntimeError as exc:
+        detail = str(exc).lower()
+        if "auth required" in detail or "authentication" in detail or "unauthorized" in detail:
+            raise BriefingServiceError(
+                BriefingErrorCode.AUTH_REQUIRED,
+                "Gmail 연결이 필요합니다. Codex에서 Gmail을 연결한 뒤 다시 시도해 주세요.",
+            ) from exc
+        if (
+            "codex cli" in detail
+            or "app-server" in detail
+            or "operation not permitted" in detail
+        ):
+            raise BriefingServiceError(
+                BriefingErrorCode.CODEX_UNAVAILABLE,
+                "Codex 실행 환경에 연결할 수 없습니다. Codex 상태를 확인한 뒤 다시 시도해 주세요.",
+            ) from exc
+        raise BriefingServiceError(
+            BriefingErrorCode.TEMPORARY_ERROR,
+            "Gmail 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        ) from exc
+
+    return emails, classify_emails(emails, model)

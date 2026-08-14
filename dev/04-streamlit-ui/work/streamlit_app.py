@@ -16,7 +16,12 @@ from main_service.service import (
 )
 from main_service.skill_registry import PROJECT_ROOT
 
-from email_briefing_service import classify_emails
+from email_briefing_service import (
+    BriefingErrorCode,
+    BriefingServiceError,
+    brief_gmail,
+    classify_emails,
+)
 
 
 DATA_DIR = PROJECT_ROOT / "data" / "synthetic" / "emails"
@@ -116,16 +121,27 @@ def inject_style() -> None:
 
 def render_toolbar(
     synthetic_items: list[MailItem],
-) -> tuple[list[MailItem], str | None, bool, str]:
+) -> tuple[list[MailItem], str | None, bool, str, str, int]:
     _, filter_column, action_column = st.columns(
         [7, 1.1, 1.4], vertical_alignment="center"
     )
     with filter_column.popover("조회 범위", use_container_width=True):
         source_label = st.radio("데이터", ["Gmail", "테스트 데이터"], horizontal=True)
+        gmail_query = "in:inbox"
         if source_label == "Gmail":
             today = date.today()
-            st.date_input("조회 기간", value=(today - timedelta(days=7), today))
-            st.toggle("읽지 않은 메일만", value=True)
+            date_range = st.date_input(
+                "조회 기간", value=(today - timedelta(days=7), today)
+            )
+            unread_only = st.toggle("읽지 않은 메일만", value=True)
+            if isinstance(date_range, (tuple, list)) and len(date_range) == 2:
+                start, end = date_range
+                gmail_query = (
+                    f"in:inbox after:{start.strftime('%Y/%m/%d')} "
+                    f"before:{(end + timedelta(days=1)).strftime('%Y/%m/%d')}"
+                )
+            if unread_only:
+                gmail_query += " is:unread"
         limit = int(st.number_input("최대 건수", 1, 50, 10))
         model_text = st.text_input("Codex 모델", placeholder="로컬 기본 모델")
     source = "gmail" if source_label == "Gmail" else "synthetic"
@@ -138,6 +154,8 @@ def render_toolbar(
         model_text.strip() or None,
         submitted,
         source,
+        gmail_query,
+        limit,
     )
 
 
@@ -165,6 +183,32 @@ def run_briefing(items: list[MailItem], model: str | None) -> None:
     st.session_state.classifications = results
     st.session_state.classification_errors = errors
     st.session_state.selected_mail = items[0].key if items else None
+
+
+def run_gmail_briefing(query: str, limit: int, model: str | None) -> list[MailItem]:
+    with st.status("Gmail을 조회하고 브리핑하고 있습니다.", expanded=True) as status:
+        try:
+            emails, results = brief_gmail(query, max_results=limit, model=model)
+        except BriefingServiceError as exc:
+            st.session_state.briefing_error = {
+                "code": exc.code.value,
+                "message": exc.user_message,
+            }
+            _ = status.update(label="브리핑에 실패했습니다.", state="error")
+            return []
+
+        items = [MailItem(data=email) for email in emails]
+        st.session_state.gmail_items = items
+        st.session_state.classifications = results
+        st.session_state.classification_errors = {}
+        st.session_state.briefing_error = None
+        st.session_state.selected_mail = items[0].key if items else None
+        _ = status.update(
+            label=f"메일 {len(items)}개 브리핑 완료",
+            state="complete",
+            expanded=False,
+        )
+        return items
 
 
 def render_mail_list(items: list[MailItem], classifications: dict[str, CodexResult]) -> None:
@@ -249,16 +293,27 @@ def main() -> None:
         """,
         unsafe_allow_html=True,
     )
-    selected, model, submitted, source = render_toolbar(synthetic_items)
+    selected, model, submitted, source, gmail_query, limit = render_toolbar(
+        synthetic_items
+    )
+    if source == "gmail":
+        selected = st.session_state.get("gmail_items", [])
     if submitted:
         if source == "gmail":
-            # TODO: Gmail 계정의 2단계 인증 활성화 반영을 기다리는 중이다.
-            # OAuth Client 설정이 완료되면 Gmail MCP 조회와 브리핑을 연결한다.
-            st.info("Gmail 계정 연결을 준비하고 있습니다. 현재는 테스트 데이터를 사용해 주세요.")
+            selected = run_gmail_briefing(gmail_query, limit, model)
         elif selected:
             run_briefing(selected, model)
         else:
             st.warning("분석할 테스트 메일이 없습니다.")
+
+    briefing_error = st.session_state.get("briefing_error")
+    if source == "gmail" and briefing_error:
+        if briefing_error["code"] == BriefingErrorCode.AUTH_REQUIRED.value:
+            st.warning(briefing_error["message"])
+        else:
+            st.error(briefing_error["message"])
+        if st.button("다시 시도", type="primary"):
+            selected = run_gmail_briefing(gmail_query, limit, model)
 
     classifications = st.session_state.get("classifications", {})
     errors = st.session_state.get("classification_errors", {})
@@ -282,7 +337,11 @@ def main() -> None:
         st.markdown('<div class="nav-item">공지·일반</div>', unsafe_allow_html=True)
         st.markdown('<div class="nav-item">직접 확인 필요</div>', unsafe_allow_html=True)
         st.markdown('<div class="pane-label">데이터</div>', unsafe_allow_html=True)
-        st.markdown('<div class="source-status">테스트 모드</div>', unsafe_allow_html=True)
+        source_status = "Gmail" if source == "gmail" else "테스트 모드"
+        st.markdown(
+            f'<div class="source-status">{source_status}</div>',
+            unsafe_allow_html=True,
+        )
     with list_column:
         render_mail_list(selected, classifications)
     selected_key = st.session_state.get("selected_mail")
